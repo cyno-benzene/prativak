@@ -1,0 +1,70 @@
+# Phase 0 Evaluation Targets & Hardware Budget (`prativak`)
+
+project:
+  codename: prativak
+  frame_rate_hz: 12.5
+  tick_ms: 80.0
+  target_tick_budget_v01_ms: 45.0   # leaves headroom for encoder + DepthFormer + codec decoder
+  target_tick_budget_v10_ms: 65.0
+  peak_ram_cap_gb: 3.0
+
+repos:
+  github_origin: "https://github.com/cyno-benzene/prativak.git"
+  hf_model_repo: "lokit2356/atomic"
+  hf_dataset_repo: "lokit2356/prativak-shards"
+
+candidates:
+  text_backbones:
+    - id: "Qwen/Qwen3.5-0.8B"
+      license: "Apache-2.0"
+      role: "Top v0.1 candidate (3:1 Gated DeltaNet+GQA hybrid, 473 MB Q4_0, 25.5 MB 4K Q8 KV, 11/12 Indic @ 12.5 Hz)"
+      gguf_ref: "unsloth/Qwen3.5-0.8B-GGUF::Qwen3.5-0.8B-Q4_0.gguf"
+    - id: "google/gemma-3-1b-it"
+      license: "Gemma Terms (gated)"
+      role: "Runner-up max Indic fertility (12/12 @ 12.5 Hz; 375 MB body + 576 MB F16 emb, 20 MB 4K Q8 KV)"
+      gguf_ref: "google/gemma-3-1b-it-qat-q4_0-gguf::gemma-3-1b-it-q4_0.gguf"
+    - id: "google/gemma-4-E2B"
+      license: "Apache-2.0"
+      role: "Architecture reference only (3.35 GB Q4_0 + 0.99 GB mmproj exceeds RAM cap; borrow KV sharing, p-RoPE, causal audio enc)"
+    - id: "google/gemma-3-270m-it"
+      license: "Gemma Terms (gated)"
+      role: "Ultra-small WebGPU/edge candidate (shares 262K Indic tokenizer)"
+    - id: "LiquidAI/LFM3-1.7B-Base"
+      license: "LFM Open v1.0"
+      role: "Hybrid conv+attn ablation (too slow on 4C Zen+ CPU alone: 73-86 ms/tok)"
+      gguf_ref: "LiquidAI/LFM3-1.7B-GGUF::LFM3-1.7B-QAD-Q4_0.gguf"
+    - id: "Qwen/Qwen3-0.6B"
+      license: "Apache-2.0"
+      role: "Superseded by Qwen3.5-0.8B (fails native Indic + 42% slower by d=1024 due to n_kv=8)"
+      gguf_ref: "unsloth/Qwen3-0.6B-GGUF::Qwen3-0.6B-Q4_0.gguf"
+    - id: "Qwen/Qwen3-1.7B"
+      license: "Apache-2.0"
+      role: "Dense reference (87 ms/tok @ d=1024 on 4C Zen+ CPU, fails Indic fertility)"
+      gguf_ref: "unsloth/Qwen3-1.7B-GGUF::Qwen3-1.7B-Q4_0.gguf"
+    - id: "ibm-granite/granite-4.0-350m-base"
+      license: "Apache-2.0"
+      role: "Tested & rejected (9.89 mean Indic tok/w)"
+    - id: "sarvamai/sarvam-1"
+      license: "Sarvam Non-Commercial / Check"
+      role: "Indic tokenizer fertility reference (2B)"
+
+  codecs:
+    - id: "kyutai/mimi"
+      fps: 12.5
+      sample_rate: 24000
+      tokens_per_frame: 8
+      license: "CC-BY-4.0"
+    - id: "LiquidAI/Liquid-Codec"
+      fps: 12.5
+      sample_rate: 24000
+      tokens_per_frame: 12
+      onnx_mirror: "Aalto-Speech-Synthesis/Liquid-Codec-ONNX"
+      license: "LFM Open v1.0"
+      note: "HF card tags en/zh/de/fr/ja/ko only — must test Indic round-trip!"
+    - id: "neuphonic/neucodec"
+      fps: 50.0
+      sample_rate: 24000
+      tokens_per_frame: 1
+      onnx_decoder_int8: "neuphonic/neucodec-onnx-decoder-int8"
+      license: "Apache-2.0"
+      note: "Single FSQ codebook; trained with FLEURS + CommonVoice."

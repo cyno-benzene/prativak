@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prativak"
+version = "0.1.0"
+description = "Open modular E2E full-duplex (12.5 Hz) streaming speech-to-speech model for Indic + English on laptop CPU"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "huggingface_hub>=0.28",
+    "PyYAML>=6.0",
+    "numpy>=1.26",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+phase0 = [
+    "tokenizers>=0.20",
+    "transformers>=4.49",
+    "soundfile>=0.12",
+    "scipy>=1.12",
+    "onnxruntime>=1.19",
+    "llama-cpp-python>=0.3",
+]
+codec = [
+    "torch>=2.4",
+    "torchaudio>=2.4",
+    "transformers>=4.49",
+    "soundfile>=0.12",
+    "librosa>=0.10",
+    "jiwer>=3.0",
+]
+train = [
+    "torch>=2.4",
+    "torchaudio>=2.4",
+    "transformers>=4.49",
+    "peft>=0.13",
+    "webdataset>=0.2",
+    "safetensors>=0.4",
+    "accelerate>=1.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]

@@ -1,0 +1,80 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets & tokens
+.env
+.env.*
+*.pem
+*.key
+hf_token*
+.cache/
+
+# Model weights, checkpoints & Hugging Face Hub artifacts (pushed to HF Hub, NOT GitHub!)
+checkpoints/
+ckpts/
+outputs/
+hf_artifacts/
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.gguf
+*.onnx
+*.onnx.data
+*.pb
+
+# Datasets, shards & audio files (pushed to HF Datasets Hub, NOT GitHub!)
+data/
+shards/
+raw_audio/
+*.tar
+*.tar.gz
+*.tar.zst
+*.wav
+*.flac
+*.mp3
+*.opus
+*.ogg
+*.m4a
+*.npy
+*.npz
+*.parquet
+*.arrow
+
+# Private local planning docs (keep local, never push to public GitHub)
+PLAN.md
+ARCHITECTURE.md
+DATA_AND_COMPUTE.md
+
+# Logs & tracking
+logs/
+runs/
+wandb/
+mlruns/
+tb_logs/
+*.log
+
+# Native build outputs
+build/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib

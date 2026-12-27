@@ -1,0 +1,116 @@
+# prativak v0.1 — Primary Configuration (Qwen3.5-0.8B Hybrid Backbone)
+#
+# Phase 0 Winner (see eval/PHASE0_REPORT.md):
+#   - License: Apache-2.0
+#   - Q4_0 GGUF: 473.2 MB | 4K Q8 KV: 25.5 MB (+ small O(1) DeltaNet state)
+#   - Ryzen 5 3400G CPU-only (t=8): 35.1 ms (d=0), 39.9 ms (d=1K), 52.2 ms (d=4K)
+#   - Indic fertility: 3.84 mean tok/word (11/12 languages pass 12.5 Hz @ 150 wpm)
+
+project:
+  codename: prativak
+  version: v0.1
+  frame_rate_hz: 12.5
+  tick_ms: 80.0
+  sample_rate_in: 16000
+  sample_rate_out: 24000
+
+repos:
+  hf_model_repo: "lokit2356/atomic"
+  hf_dataset_repo: "lokit2356/prativak-shards"
+  checkpoint_prefix: "v0.1"
+
+backbone:
+  model_id: "Qwen/Qwen3.5-0.8B-Base"   # Text-only extraction drops vision tower
+  d_model: 1024
+  vocab_size: 248320
+  tie_word_embeddings: true
+  use_lora: true
+  lora_r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  lora_target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+    - in_proj_qkv
+    - out_proj
+
+audio_encoder:
+  # Streaming causal design informed by Gemma 4 E2B audio_config (chunk=12, left=13, right=0, k=5)
+  sample_rate: 16000
+  n_mels: 80
+  win_length: 400      # 25 ms @ 16 kHz
+  hop_length: 160      # 10 ms @ 16 kHz -> 3x stride-2 => 80 ms (12.5 Hz exact match!)
+  conv_channels: [128, 256, 512]
+  d_enc: 512
+  num_layers: 6
+  num_heads: 8
+  conv_kernel_size: 5
+  attention_context_left: 24   # ~1.92 s causal sliding window @ 12.5 Hz
+  attention_context_right: 0   # strictly causal (zero lookahead!)
+  residual_weight: 0.5
+  dropout: 0.05
+
+projector:
+  d_enc: 512
+  d_model: 1024
+  expansion: 2.0
+  dropout: 0.05
+
+depthformer:
+  mode: "parallel"     # "parallel" (LFM3-Omni style) or "ar" (Moshi fallback)
+  d_depth: 512
+  num_layers: 3
+  num_heads: 8
+  ffn_mult: 2.667
+  dropout: 0.05
+
+codec:
+  # Final choice gated on Phase 0/1 Indic round-trip WER test (Liquid-Codec vs Mimi)
+  name: "liquid_codec"
+  repo_id: "LiquidAI/Liquid-Codec"
+  onnx_repo_id: "Aalto-Speech-Synthesis/Liquid-Codec-ONNX"
+  fps: 12.5
+  sample_rate: 24000
+  num_codebooks: 12
+  codebook_size: 2016
+  # Fallback config for kyutai/mimi (CC-BY-4.0):
+  #   name: "mimi", repo_id: "kyutai/mimi", num_codebooks: 8, codebook_size: 2048
+
+inner_monologue:
+  lookahead_ticks: 1   # emit text token 1 tick (80 ms) ahead of acoustic rendering
+  control_tokens:
+    - "<PAD>"
+    - "<EPAD>"
+    - "<START_SPEAK>"
+    - "<BACKCH>"
+    - "<YIELD>"
+    - "<LAUGH>"
+    - "<BREATH>"
+
+loss:
+  lambda_text: 1.0
+  lambda_sem: 2.0      # codebook k=0
+  lambda_ac: 0.75      # mean over codebooks k=1..K-1
+  lambda_aux_vad: 0.2
+  transition_weight: 3.0
+
+training:
+  stage: "stage3-duplex"   # stage1-asr | stage2-tts | stage3-duplex | stage4-robust
+  precision: "fp16"        # fp16 (GTX 1650 / Kaggle T4) | bf16 (L4/A100+) | fp32 (CPU)
+  grad_clip: 1.0
+  lr: 2.0e-4
+  weight_decay: 0.01
+  warmup_steps: 50
+  batch_size: 1
+  grad_accum_steps: 8
+  max_steps: 5000
+  log_every_steps: 10
+  save_every_steps: 500
+  push_every_steps: 500
+  keep_last_n_checkpoints: 2
+  output_dir: "checkpoints/v0.1"
