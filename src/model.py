@@ -79,9 +79,9 @@ class HFBackboneWrapper(nn.Module):
 
         model_id = cfg["model_id"]
         try:
-            full = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=torch_dtype, trust_remote_code=False)
+            full = AutoModelForCausalLM.from_pretrained(model_id, dtype=torch_dtype, trust_remote_code=False)
         except Exception:
-            full = AutoModelForImageTextToText.from_pretrained(model_id, torch_dtype=torch_dtype, trust_remote_code=False)
+            full = AutoModelForImageTextToText.from_pretrained(model_id, dtype=torch_dtype, trust_remote_code=False)
 
         # Strip vision tower if present (Qwen3.5 VLM wrapper)
         if hasattr(full, "model") and hasattr(full.model, "visual"):

@@ -65,7 +65,7 @@ def main() -> int:
         tmp = Path(tempfile.mkdtemp(prefix="prativak_ckpt_"))
         try:
             opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
-            save_checkpoint(tmp, model, opt, None, step=7, cfg=c, metrics={"loss": float(out["loss"])})
+            save_checkpoint(tmp, model, opt, None, step=7, cfg=c, metrics={"loss": float(out["loss"].detach())})
             state = load_checkpoint(str(tmp / "latest"), model, opt, None)
             assert state["step"] == 7, f"Resume step mismatch: {state['step']}"
             print(f"[{mode}] save/resume round-trip OK ({state['num_loaded_tensors']} tensors)")

@@ -86,15 +86,23 @@ Raw data: [`phase0_llama_bench_cpu.json`](./phase0_llama_bench_cpu.json), [`phas
 
 ---
 
-## 5. Audio Codecs (Verified Repos; Live ONNX Run Pending)
+## 5. Audio Codecs (Verified Repos + Measured Colab CPU RTF)
+
+Raw data: [`phase0_codecs_cloud.json`](./phase0_codecs_cloud.json) (Colab CPU, `1` thread, `decoder_step_fp16.onnx`, `75.83 MB`)
+
+| Codec / Chunk | p50 Latency | p95 Latency | ms / `80 ms` Tick | RTF | Speed |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **`Liquid-Codec-ONNX` FP16 (`k=1`, `80 ms`)** | **`21.81 ms`** | `45.08 ms` | **`21.81 ms`** | `0.2726` | **`3.7× RT`** |
+| **`Liquid-Codec-ONNX` FP16 (`k=12`, `0.96 s`)** | `63.52 ms` | `79.20 ms` | **`5.29 ms`** | `0.0662` | **`15.1× RT`** |
 
 | Codec | Verified HF Repo | Decoder Size | Rate | Notes |
 | :--- | :--- | ---: | ---: | :--- |
-| **`LiquidAI/Liquid-Codec`** | `Aalto-Speech-Synthesis/Liquid-Codec-ONNX` | **`76 MiB` FP16** (`decoder_step_fp16.onnx`, downloaded) | `12.5 Hz` (12 GFSQ) | Constant `~150 KB` state; upstream reports `4.18 ms/frame` CPU (`17× RT`). **Mandatory Indic round-trip test** (HF card tags `en/zh/de/fr/ja/ko` only). |
+| **`LiquidAI/Liquid-Codec`** | `Aalto-Speech-Synthesis/Liquid-Codec-ONNX` | **`75.83 MB` FP16** (`decoder_step_fp16.onnx`) | `12.5 Hz` (12 GFSQ) | Constant `~150 KB` state; verified streaming shapes (`[1,1920]`, `[1,480]`, caches). **Still needs Indic round-trip listening/WER test** (HF card tags `en/zh/de/fr/ja/ko` only). |
 | **`kyutai/mimi`** | `kyutai/mimi` | `384 MB` total (enc+dec) | `12.5 Hz` (8 RVQ) | `CC-BY-4.0`; WavLM-distilled `rvq-0`. |
 | **`neuphonic/neucodec`** | `neuphonic/neucodec-onnx-decoder-int8` | `312 MB` int8 | `50 Hz` (1 FSQ) | `Apache-2.0`; FLEURS + CommonVoice. |
 
-*(Live local `scripts/bench_codecs.py` deferred because PyPI `numpy` / `onnxruntime` wheels were throttled to `~18 KB/s` on this ISP; run on Kaggle/Colab alongside the Indic round-trip WER test.)*
+> **Combined `80 ms` Tick Check (`Qwen3.5-0.8B` + `Liquid-Codec`):**
+> `39.9 ms` (LLM @ `d=1024`, Ryzen 5 3400G) + `21.8 ms` (`k=1` codec, 1-thread Colab CPU) = **`61.7 ms`**, leaving **`~18 ms`** for `AudioInputEncoder` + `DepthFormer`. Multi-threading or `k=2` micro-chunking (or FP32 CPU ORT kernels) gives even more headroom.
 
 ---
 
