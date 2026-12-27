@@ -96,15 +96,35 @@ class SyntheticOverfitDataset(Dataset):
         }
 
 
+def _resolve_shard_urls(urls: str | list[str]) -> list[str]:
+    """Expand local paths, globs, or `hf://datasets/<repo>/<path>` into local tar paths."""
+    raw_list = [urls] if isinstance(urls, str) else list(urls)
+    resolved: list[str] = []
+    for entry in raw_list:
+        if entry.startswith("hf://datasets/"):
+            from huggingface_hub import hf_hub_download
+
+            stripped = entry[len("hf://datasets/") :]
+            parts = stripped.split("/")
+            repo_id = "/".join(parts[:2])
+            filename = "/".join(parts[2:])
+            resolved.append(hf_hub_download(repo_id=repo_id, filename=filename, repo_type="dataset"))
+        else:
+            resolved.append(entry)
+    return resolved
+
+
 def make_webdataset_stream(urls: str | list[str], tokenizer: Any, pad_id: int, num_codebooks: int) -> IterableDataset:
     """Stream pre-encoded WebDataset `.tar` shards (local or `hf://datasets/...`).
 
     Expected files per sample key inside each `.tar`:
       - `<key>.agent.codes.npy` : int16[T, K]
       - `<key>.meta.json`       : id, lang, fps, num_ticks, agent_text_ticks, user_vad_mask, transition_mask
-      - `<key>.user.opus`       : 16 kHz mono audio (decoded if soundfile/av is available)
+      - `<key>.user.opus`       : 16 kHz mono audio (or `.user.flac` / `.user.wav`)
     """
     import webdataset as wds
+
+    resolved_urls = _resolve_shard_urls(urls)
 
     def _decode_sample(item: dict[str, Any]) -> dict[str, torch.Tensor]:
         meta = json.loads(item["meta.json"].decode("utf-8"))
@@ -160,4 +180,4 @@ def make_webdataset_stream(urls: str | list[str], tokenizer: Any, pad_id: int, n
             "transition_mask": trans,
         }
 
-    return wds.WebDataset(urls, shardshuffle=True).map(_decode_sample)
+    return wds.WebDataset(resolved_urls, shardshuffle=True).map(_decode_sample)

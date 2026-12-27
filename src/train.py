@@ -23,9 +23,10 @@ import torch
 import yaml
 from torch.utils.data import DataLoader
 
-from src.data import SyntheticOverfitDataset
+from src.data import SyntheticOverfitDataset, make_webdataset_stream
 from src.hf_checkpoint import load_checkpoint, push_checkpoint_to_hf, save_checkpoint
 from src.model import PrativakModel
+from src.tokens import register_control_tokens
 
 
 def stage_loss_mask(stage: str) -> dict[str, bool]:
@@ -80,6 +81,7 @@ def main() -> int:
     parser.add_argument("--lr", type=float, default=None)
     parser.add_argument("--grad-accum", type=int, default=None)
     parser.add_argument("--smoke-test", action="store_true", help="20-sample tiny overfit smoke test")
+    parser.add_argument("--data-urls", nargs="+", default=None, help="Local or hf://datasets/... .tar shard paths")
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--resume-from", default=None)
     parser.add_argument("--push-every-steps", type=int, default=0)
@@ -111,7 +113,18 @@ def main() -> int:
         flush=True,
     )
 
-    model = PrativakModel(cfg).to(device)
+    vocab_override = None
+    tokenizer = None
+    pad_id = 0
+    if args.data_urls and not args.smoke_test:
+        from transformers import AutoTokenizer
+
+        tokenizer = AutoTokenizer.from_pretrained(cfg["backbone"]["model_id"])
+        ctrl, vocab_override = register_control_tokens(tokenizer)
+        pad_id = ctrl.pad
+        print(f"Registered control tokens (pad_id={pad_id}, vocab={vocab_override})", flush=True)
+
+    model = PrativakModel(cfg, vocab_size_override=vocab_override).to(device)
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
     n_total = sum(p.numel() for p in model.parameters())
     print(f"Params: trainable={n_train:,} / total={n_total:,}", flush=True)
@@ -129,14 +142,25 @@ def main() -> int:
         start_step = int(state["step"])
         print(f"Resumed from {args.resume_from} at step={start_step} (loaded {state['num_loaded_tensors']} tensors)", flush=True)
 
-    ds = SyntheticOverfitDataset(
-        num_samples=20 if args.smoke_test else 64,
-        num_ticks=12 if args.smoke_test else 25,
-        num_codebooks=int(cfg["codec"]["num_codebooks"]),
-        codebook_size=int(cfg["codec"]["codebook_size"]),
-        vocab_size=int(cfg["backbone"]["vocab_size"]),
-    )
-    loader = DataLoader(ds, batch_size=int(tcfg.get("batch_size", 1)), shuffle=True, drop_last=False)
+    if args.data_urls and not args.smoke_test:
+        ds = make_webdataset_stream(
+            args.data_urls,
+            tokenizer=tokenizer,
+            pad_id=pad_id,
+            num_codebooks=int(cfg["codec"]["num_codebooks"]),
+        )
+        # Variable-length utterances: batch_size=1 + grad_accum_steps
+        loader = DataLoader(ds, batch_size=1)
+        print(f"Streaming WebDataset shards: {args.data_urls}", flush=True)
+    else:
+        ds = SyntheticOverfitDataset(
+            num_samples=20 if args.smoke_test else 64,
+            num_ticks=12 if args.smoke_test else 25,
+            num_codebooks=int(cfg["codec"]["num_codebooks"]),
+            codebook_size=int(cfg["codec"]["codebook_size"]),
+            vocab_size=int(cfg["backbone"]["vocab_size"]),
+        )
+        loader = DataLoader(ds, batch_size=int(tcfg.get("batch_size", 1)), shuffle=True, drop_last=False)
     data_iter = iter(loader)
     mask = stage_loss_mask(stage)
 
