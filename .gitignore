@@ -41,9 +41,9 @@ hf_artifacts/
 *.pb
 
 # Datasets, shards & audio files (pushed to HF Datasets Hub, NOT GitHub!)
-data/
-shards/
-raw_audio/
+/data/
+/shards/
+/raw_audio/
 *.tar
 *.tar.gz
 *.tar.zst
