@@ -38,5 +38,5 @@ Engineering conventions and workspace guide for coding agents working in this re
 ## Phase 0 Key Finding (Locked)
 - **Primary `v0.1` Backbone:** `Qwen/Qwen3.5-0.8B-Base` (`Apache-2.0`, 3:1 Gated DeltaNet + GQA hybrid, `473.2 MB` Q4_0, `25.5 MB` 4K Q8 KV, `35.1 → 39.9 → 52.2 ms/tok` on Ryzen 5 3400G, `3.84` mean Indic fertility — 11/12 langs pass `12.5 Hz`).
 - **Runner-up:** `google/gemma-3-1b` (`12/12` Indic pass, flat `55.9 ms` @ 4K, Gemma Terms).
-- **Codec Gate:** Compare `LiquidAI/Liquid-Codec` (`76 MiB` FP16 ONNX) vs `kyutai/mimi` (`CC-BY-4.0`) on Indic round-trip WER in Kaggle/Colab before freezing Phase 2 shards.
+- **Codec (LOCKED):** `LiquidAI/Liquid-Codec` (`Aalto-Speech-Synthesis/Liquid-Codec-ONNX`, `75.83 MB` FP16, `12.5 Hz`, `12` GFSQ, `V=2016`, `LFM Open v1.0`). Beat `kyutai/mimi` on EN/HI/TA/MR round-trip CER, log-mel MAE (4/5 langs), CPU speed (`2×` faster), and listening quality.
 - See `eval/PHASE0_REPORT.md`, `eval/phase0_tokenizer_fertility_v2.json`, and `configs/v0.1_qwen35_0.8b.yaml`.

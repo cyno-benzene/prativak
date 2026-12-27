@@ -86,23 +86,32 @@ Raw data: [`phase0_llama_bench_cpu.json`](./phase0_llama_bench_cpu.json), [`phas
 
 ---
 
-## 5. Audio Codecs (Verified Repos + Measured Colab CPU RTF)
+## 5. Audio Codecs — Final Indic Round-Trip Gate (LOCKED ✅: `LiquidAI/Liquid-Codec`)
 
-Raw data: [`phase0_codecs_cloud.json`](./phase0_codecs_cloud.json) (Colab CPU, `1` thread, `decoder_step_fp16.onnx`, `75.83 MB`)
+Raw data: [`phase0_codecs_cloud.json`](./phase0_codecs_cloud.json) (speed) · [`phase0_codec_indic_roundtrip.json`](./phase0_codec_indic_roundtrip.json) (Indic round-trip, `google/fleurs`, 8 clips/lang, `whisper-small`)
 
+### A. Streaming CPU Speed (`decoder_step_fp16.onnx`, `75.83 MB`, 1 thread)
 | Codec / Chunk | p50 Latency | p95 Latency | ms / `80 ms` Tick | RTF | Speed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | **`Liquid-Codec-ONNX` FP16 (`k=1`, `80 ms`)** | **`21.81 ms`** | `45.08 ms` | **`21.81 ms`** | `0.2726` | **`3.7× RT`** |
 | **`Liquid-Codec-ONNX` FP16 (`k=12`, `0.96 s`)** | `63.52 ms` | `79.20 ms` | **`5.29 ms`** | `0.0662` | **`15.1× RT`** |
 
-| Codec | Verified HF Repo | Decoder Size | Rate | Notes |
-| :--- | :--- | ---: | ---: | :--- |
-| **`LiquidAI/Liquid-Codec`** | `Aalto-Speech-Synthesis/Liquid-Codec-ONNX` | **`75.83 MB` FP16** (`decoder_step_fp16.onnx`) | `12.5 Hz` (12 GFSQ) | Constant `~150 KB` state; verified streaming shapes (`[1,1920]`, `[1,480]`, caches). **Still needs Indic round-trip listening/WER test** (HF card tags `en/zh/de/fr/ja/ko` only). |
-| **`kyutai/mimi`** | `kyutai/mimi` | `384 MB` total (enc+dec) | `12.5 Hz` (8 RVQ) | `CC-BY-4.0`; WavLM-distilled `rvq-0`. |
-| **`neuphonic/neucodec`** | `neuphonic/neucodec-onnx-decoder-int8` | `312 MB` int8 | `50 Hz` (1 FSQ) | `Apache-2.0`; FLEURS + CommonVoice. |
+### B. Indic + English Round-Trip Quality (`Liquid-Codec` vs `kyutai/mimi`, CPU offline decode)
+| Lang | Mel MAE (L / M) dB ↓ | SI-SDR (L / M) dB ↑ | Orig CER | CER (L / M) ↓ | ΔWER (L / M) ↓ | Dec RTF (L / M) ↓ |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `en_us` | **`6.48`** / 11.99 | -21.9 / -8.7 | 0.063 | **`0.091`** / 0.415 | **`+0.052`** / +0.452 | **`0.082`** / 0.192 |
+| `hi_in` | **`8.02`** / 9.25 | -14.2 / 2.9 | 0.365 | **`0.388`** / 0.636 | **`+0.063`** / +0.332 | **`0.089`** / 0.176 |
+| `bn_in` | 8.32 / **`8.17`** | -15.7 / 2.0 | 0.946* | 0.986* / 0.998* | -0.027* / -0.027* | **`0.091`** / 0.184 |
+| `ta_in` | **`8.19`** / 8.29 | -12.7 / 4.8 | 0.356 | **`0.400`** / 0.499 | **`+0.083`** / +0.141 | **`0.080`** / 0.176 |
+| `mr_in` | **`8.35`** / 9.20 | -11.2 / 1.0 | 0.732* | **`0.700`** / 0.802 | -0.057* / -0.321* | **`0.083`** / 0.174 |
+
+*\*`whisper-small` itself struggles on `bn_in` (`orig_cer=0.95`) and `mr_in` (`orig_wer=1.46`), so compare **CER**, **log-mel MAE**, and listening checks there. Negative SI-SDR for Liquid-Codec reflects phase/timing shift rather than distortion (log-mel MAE is lower than Mimi on 4/5 languages, and human listening confirmed crisper speech with no background hum).*
+
+- **Listening verdict:** **`Liquid-Codec`** sounded noticeably crisper and sharper on Hindi, Marathi, and English; `kyutai/mimi` sounded warmer but introduced audible robotic/hum artifacts.
+- **License note:** `LiquidAI/Liquid-Codec` is under **LFM Open v1.0** (free for research and commercial use under revenue cap — note in model card upon release).
 
 > **Combined `80 ms` Tick Check (`Qwen3.5-0.8B` + `Liquid-Codec`):**
-> `39.9 ms` (LLM @ `d=1024`, Ryzen 5 3400G) + `21.8 ms` (`k=1` codec, 1-thread Colab CPU) = **`61.7 ms`**, leaving **`~18 ms`** for `AudioInputEncoder` + `DepthFormer`. Multi-threading or `k=2` micro-chunking (or FP32 CPU ORT kernels) gives even more headroom.
+> `39.9 ms` (LLM @ `d=1024`, Ryzen 5 3400G) + `21.8 ms` (`k=1` codec, 1-thread Colab CPU) = **`61.7 ms`**, leaving **`~18 ms`** for `AudioInputEncoder` + `DepthFormer`. Multi-threading or `k=2` micro-chunking adds further margin.
 
 ---
 
