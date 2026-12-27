@@ -73,22 +73,26 @@ def make_feed_neucodec(n_frames_50hz: int = 50):
     return _fn
 
 
-def make_feed_liquid_codec_decoder(n_frames_12_5hz: int = 12):
+def make_feed_liquid_codec_decoder(n_frames_12_5hz: int = 12, batch: int = 1):
     def _fn(sess):
         feed: dict[str, Any] = {}
-        for inp in sess.get_inputs():
+        for idx, inp in enumerate(sess.get_inputs()):
             name = inp.name
-            shape = []
-            for d in inp.shape:
+            is_codes = idx == 0 or any(k in name.lower() for k in ("code", "token", "idx"))
+            shape: list[int] = []
+            for axis, d in enumerate(inp.shape):
                 if isinstance(d, int) and d > 0:
                     shape.append(d)
+                elif is_codes and axis == len(inp.shape) - 1:
+                    # audio_codes is [batch, 12, num_frames]
+                    shape.append(n_frames_12_5hz)
                 else:
-                    shape.append(1 if len(shape) == 0 else n_frames_12_5hz)
+                    # All other dynamic axes (including state caches at axis 1) are batch size
+                    shape.append(batch)
             if "int" in inp.type:
                 dtype = np.int32 if "int32" in inp.type else np.int64
-                # If KV/cache/state input, zero init; else random code
-                if any(k in name.lower() for k in ("code", "token", "idx")):
-                    feed[name] = np.random.randint(0, 1024, size=shape, dtype=dtype)
+                if is_codes:
+                    feed[name] = np.random.randint(0, 2016, size=shape, dtype=dtype)
                 else:
                     feed[name] = np.zeros(shape, dtype=dtype)
             else:
@@ -119,7 +123,9 @@ def main() -> int:
 
     if args.onnx_liquid:
         print(f"Benchmarking Liquid-Codec ONNX ({args.threads} thread(s))...", flush=True)
+        results["liquid_codec_80ms"] = bench_onnx_session(args.onnx_liquid, make_feed_liquid_codec_decoder(1), threads=args.threads)
         results["liquid_codec_1s"] = bench_onnx_session(args.onnx_liquid, make_feed_liquid_codec_decoder(12), threads=args.threads)
+        print(json.dumps(results["liquid_codec_80ms"], indent=2))
         print(json.dumps(results["liquid_codec_1s"], indent=2))
 
     out_path = Path(args.out)
