@@ -182,9 +182,16 @@ class LiquidCodecEncoder:
         so.intra_op_num_threads = threads
         so.inter_op_num_threads = 1
         providers: list[Any] = ["CPUExecutionProvider"]
-        if cuda and "CUDAExecutionProvider" in ort.get_available_providers():
-            providers.insert(0, ("CUDAExecutionProvider", {"use_tf32": "0"}))
+        if cuda:
+            if hasattr(ort, "preload_dlls"):
+                try:
+                    ort.preload_dlls()
+                except Exception:
+                    pass
+            if "CUDAExecutionProvider" in ort.get_available_providers():
+                providers.insert(0, ("CUDAExecutionProvider", {"use_tf32": "0"}))
         self.sess = ort.InferenceSession(enc_path, sess_options=so, providers=providers)
+        print(f"LiquidCodecEncoder active providers: {self.sess.get_providers()}", flush=True)
 
     def encode_24k(self, wav_24k: np.ndarray, num_ticks: int) -> np.ndarray:
         """Returns int16 array of shape [num_ticks, 12] in [0, 2016)."""
